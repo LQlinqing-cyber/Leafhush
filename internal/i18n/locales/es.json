@@ -173,5 +173,7 @@
   "请选择一本书": "Selecciona un libro",
   "退出拾页": "Salir de Leafhush",
   "阳光落在窗边，翻过一页，时间便慢了下来。": "El sol entra por la ventana. Pasa una página y deja que el tiempo se calme.",
-  "项目尚未发布正式版本": "Aún no se ha publicado una versión estable"
+  "项目尚未发布正式版本": "Aún no se ha publicado una versión estable",
+  "按自然段分页": "Paginar por párrafos",
+  "每页不跨段混排，新段首行缩进。": "Mantiene cada página en un solo párrafo y aplica sangría al iniciar uno nuevo."
 }

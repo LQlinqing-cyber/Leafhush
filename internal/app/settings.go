@@ -11,6 +11,7 @@ import (
 
 	"github.com/HalKlein/Leafhush/internal/i18n"
 	"github.com/HalKlein/Leafhush/internal/library"
+	"github.com/HalKlein/Leafhush/internal/reader"
 	"github.com/HalKlein/Leafhush/internal/update"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -62,7 +63,11 @@ func (a *App) settingsView(c *ui.Context) {
 		ui.Column(c).Width(224).Shrink(0).Gap(14).Padding(0, 0, 0, 24).Border(1, theme.TokensOf(c).BorderSecondary).BorderWidth(0, 0, 0, 1).Children(func() {
 			a.muted(c, a.T("实时预览"))
 			ui.Box(c).FillWidth().MinHeight(135).Radius(10).Background(theme.TokensOf(c).FillQuaternary).Padding(18).Children(func() {
-				ui.Text(c, a.T("阳光落在窗边，翻过一页，时间便慢了下来。")).Font(a.settings.FontFamily).FontSize(float32(a.settings.FontSize)).LineHeight(1.8).TextColor(ui.Hex(a.settings.TextColor).Alpha(float32(a.settings.TextOpacity))).MaxLines(a.settings.Lines)
+				preview := a.T("阳光落在窗边，翻过一页，时间便慢了下来。")
+				if a.settings.ParagraphPaging {
+					preview = reader.ParagraphIndent(preview) + preview
+				}
+				ui.Text(c, preview).Font(a.settings.FontFamily).FontSize(float32(a.settings.FontSize)).LineHeight(1.8).TextColor(ui.Hex(a.settings.TextColor).Alpha(float32(a.settings.TextOpacity))).MaxLines(a.settings.Lines)
 			})
 			a.muted(c, a.T("阅读条只留下文字。"))
 			a.muted(c, a.T("拖动移动，滚轮翻页，双击隐藏。"))
@@ -114,6 +119,10 @@ func (a *App) settingsFields(c *ui.Context) {
 			changed = true
 			reflow = true
 		}
+		if a.settingSwitch(c.Key("paragraph"), "按自然段分页", "每页不跨段混排，新段首行缩进。", &a.settings.ParagraphPaging) {
+			changed = true
+			reflow = true
+		}
 		if a.settingSlider(c.Key("bg"), "背景不透明度", &a.controls.Background, 0, 100, 1, "%") {
 			a.settings.BackgroundOpacity = a.controls.Background / 100
 			changed = true
@@ -139,6 +148,7 @@ func (a *App) settingsFields(c *ui.Context) {
 			a.settings.FontSize = defaults.FontSize
 			a.settings.CharactersPerLine = defaults.CharactersPerLine
 			a.settings.Lines = defaults.Lines
+			a.settings.ParagraphPaging = defaults.ParagraphPaging
 			a.settings.BackgroundOpacity = defaults.BackgroundOpacity
 			a.settings.TextOpacity = defaults.TextOpacity
 			a.settings.TextColor = defaults.TextColor

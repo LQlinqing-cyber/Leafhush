@@ -58,6 +58,7 @@ type Settings struct {
 	FontSize          float64           `json:"fontSize"`
 	CharactersPerLine int               `json:"charactersPerLine"`
 	Lines             int               `json:"lines"`
+	ParagraphPaging   bool              `json:"paragraphPaging"`
 	BackgroundOpacity float64           `json:"backgroundOpacity"`
 	TextOpacity       float64           `json:"textOpacity"`
 	TextColor         string            `json:"textColor"`
@@ -77,7 +78,7 @@ type Settings struct {
 // DefaultSettings 为首次运行提供简体中文、透明阅读条和默认快捷键。
 // 每次调用均创建独立的 Hotkeys 映射，避免多个配置实例互相修改。
 func DefaultSettings() Settings {
-	return Settings{Language: "zh-CN", Theme: "light", Tagline: "把零碎的时间，留给喜欢的文字。", FontFamily: "Microsoft YaHei UI", FontSize: 12, CharactersPerLine: 20, Lines: 1, TextOpacity: .85, TextColor: "#667085", AutoSpeed: 5, AutoHideMain: true, AutoCheckUpdates: true, Topmost: true, ReaderX: 180, ReaderY: 80, Hotkeys: map[string]Hotkey{
+	return Settings{Language: "zh-CN", Theme: "light", Tagline: "把零碎的时间，留给喜欢的文字。", FontFamily: "Microsoft YaHei UI", FontSize: 12, CharactersPerLine: 20, Lines: 1, ParagraphPaging: true, TextOpacity: .85, TextColor: "#667085", AutoSpeed: 5, AutoHideMain: true, AutoCheckUpdates: true, Topmost: true, ReaderX: 180, ReaderY: 80, Hotkeys: map[string]Hotkey{
 		"previous": {3, 0x21}, "next": {3, 0x22}, "boss": {3, 0x42}, "library": {3, 0x48}, "auto": {3, 0x41},
 	}}
 }

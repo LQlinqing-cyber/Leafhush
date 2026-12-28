@@ -101,8 +101,17 @@ type rowBuilder struct {
 	units              int
 	visible            int
 	maxUnits           int
+	firstIndent        string
 	trailingSoftHyphen bool
 	hasContent         bool
+}
+
+// limit 返回当前行可用的视觉宽度预算；首行存在缩进时扣除统一的 indentUnits 宽度。
+func (b *rowBuilder) limit() int {
+	if len(b.rows) == 0 && b.firstIndent != "" {
+		return max(indentUnits, b.maxUnits-indentUnits)
+	}
+	return b.maxUnits
 }
 
 // absorbLeadingIgnorable 把行首被跳过的空白/零宽字节并入上一行末尾，或暂存为首行起点，保持偏移连续。
@@ -121,6 +130,9 @@ func (b *rowBuilder) flush(midParagraphWrap bool) {
 	if display := b.buf.String()[:b.visibleBufLen]; display != "" {
 		if midParagraphWrap && b.trailingSoftHyphen {
 			display += "-"
+		}
+		if len(b.rows) == 0 && b.firstIndent != "" {
+			display = b.firstIndent + display
 		}
 		b.rows = append(b.rows, Page{
 			Start:      b.start,
@@ -169,10 +181,10 @@ func (b *rowBuilder) addSegment(seg lineSegment) {
 		reserve = hyphenUnits
 	}
 
-	if b.hasContent && b.units+seg.bodyUnits+reserve > b.maxUnits {
+	if b.hasContent && b.units+seg.bodyUnits+reserve > b.limit() {
 		b.flush(true)
 	}
-	if !b.hasContent && seg.bodyUnits+reserve > b.maxUnits {
+	if !b.hasContent && seg.bodyUnits+reserve > b.limit() {
 		b.addOversized(seg, hasSoftHyphen)
 		return
 	}
@@ -207,7 +219,7 @@ func (b *rowBuilder) addOversized(seg lineSegment, hasSoftHyphen bool) {
 		if hasSoftHyphen && len(next) == 0 {
 			reserve = hyphenUnits
 		}
-		if b.hasContent && b.units+atom.units+reserve > b.maxUnits {
+		if b.hasContent && b.units+atom.units+reserve > b.limit() {
 			b.flush(true)
 			if atom.ignorable {
 				b.absorbLeadingIgnorable(cStart, cEnd)
@@ -239,8 +251,13 @@ func (b *rowBuilder) addOversized(seg lineSegment, hasSoftHyphen bool) {
 // wrapParagraph 单遍按原子字素簇步进，并依据 UAX #14 断行边界聚合词段。
 // 前置条件：para 已由 splitParagraphs 剥离全部内部强制换行符（\r/\n/\f/\v/NEL/LS/PS）。
 // 显式跳过段首前导空白/零宽字符（保留字节起点，但不拆离组合标记基字符）。
-func wrapParagraph(para string, baseOffset, maxUnits int) []Page {
-	b := rowBuilder{maxUnits: maxUnits, pendingStart: -1}
+// 当 firstIndent 非空时，首行扣减 indentUnits 预算并在显示文本前加缩进，但不改变字节偏移与字数。
+func wrapParagraph(para string, baseOffset, maxUnits int, firstIndent string) []Page {
+	b := rowBuilder{
+		maxUnits:     maxUnits,
+		pendingStart: -1,
+		firstIndent:  firstIndent,
+	}
 	rest, state, pos := para, -1, 0
 	segStart, bodyEnd := 0, 0
 	bodyUnits, trailUnits, visible := 0, 0, 0

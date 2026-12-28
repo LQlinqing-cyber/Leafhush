@@ -17,24 +17,37 @@ import (
 // 视觉宽度采用定点单位（1 个全角汉字 = fullWidthUnits = 20，即 0.05 em/单位），
 // 同时覆盖微软雅黑、Segoe UI 比例字宽与宋体、楷体固定半角（0.50 em）上界，避免浮点误差和软折行溢出。
 const (
-	tabUnits              = 4 * fullWidthUnits // 行内制表符按 DirectWrite 默认 4 em 增量制表位保守估算。
-	arabHonorificUnits    = 44                 // 宽阿拉伯礼敬/长合字（ﷺ/﷽）包络宽度。
-	permyriadUnits        = 32                 // 万分号 ‱（U+2031）及阿拉伯货币合字 ﷼ 接近 1.60 em。
-	emojiUnits            = 28                 // Emoji 字素簇、千分号 ‰、带圈字符、补充长箭头（⟶/⟺）及技术符号（⌨/⌘）约 1.00~1.40 em。
-	letterlikeNumberUnits = 26                 // 字母样符号（℃/℉/№/™）及罗马数字（Ⅰ..Ⅻ/ⅬⅭⅮⅯ）约 1.30 em。
-	wideLigatureUnits     = 24                 // 宽西里尔大写、双合字（Ǆ/ǅ/ǆ/ᾯ）、印刷连字（ﬀ..ﬆ）、宽阿拉伯字母与南亚辅音约 1.20 em。
-	wideSymbolUnits       = 22                 // 破折号（—/―）、W/@、几何杂项符号（U+2500..U+27BF）及带音标大写/Titlecase 字母约 1.10 em。
-	cyrillicUnits         = 21                 // 其余西里尔字母（覆盖雅黑宽小写 љ/њ/ю/щ 与宋体全角西里尔）约 1.05 em。
-	fullWidthUnits        = 20                 // 全角汉字（含扩展区）、假名、谚文、注音、箭头、货币符号、M/%/&/©/®/œ 及宽空格（1.00 em）。
-	lowerMUnits           = 19                 // 小写 m 约 0.95 em。
-	wideUpperLatinUnits   = 17                 // 宽 ASCII 大写（A/D/G/H/N/O/Q/U）及小写 w 约 0.85 em。
-	nonASCIILowerUnits    = 16                 // 其余非 ASCII 窄字符及携带组合标记的空白基字符约 0.80 em。
-	upperOperatorUnits    = 15                 // 常规 ASCII 大写及宽运算符（+ = < > ^ ~）约 0.75 em。
-	wideHalfUnits         = 13                 // 数字 0..9、宽 ASCII 小写（b/d/g/h/k/n/o/p/q/u）及中宽标点（_ - " \ $ ? # *）约 0.65 em。
-	regularLowerUnits     = 12                 // 常规 ASCII 小写（a/c/e/s/v/x/y/z）约 0.60 em。
-	halfWidthUnits        = 10                 // 窄 ASCII（i/l/j/f/r/t）、空格及窄标点（不低于宋体/楷体半角 0.50 em）。
-	hyphenUnits           = wideHalfUnits      // 软连字符断行处插入可见 "-" 所需的宽度预留。
+	tabUnits                = 4 * fullWidthUnits // 行内制表符按 DirectWrite 默认 4 em 增量制表位保守估算。
+	arabHonorificUnits      = 44                 // 宽阿拉伯礼敬/长合字（ﷺ/﷽）包络宽度。
+	permyriadUnits          = 32                 // 万分号 ‱（U+2031）及阿拉伯货币合字 ﷼ 接近 1.60 em。
+	emojiUnits              = 28                 // Emoji 字素簇、千分号 ‰、带圈字符、补充长箭头（⟶/⟺）及技术符号（⌨/⌘）约 1.00~1.40 em。
+	letterlikeNumberUnits   = 26                 // 字母样符号（℃/℉/№/™）及罗马数字（Ⅰ..Ⅻ/ⅬⅭⅮⅯ）约 1.30 em。
+	wideLigatureUnits       = 24                 // 宽西里尔大写、双合字（Ǆ/ǅ/ǆ/ᾯ）、印刷连字（ﬀ..ﬆ）、宽阿拉伯字母与南亚辅音约 1.20 em。
+	wideSymbolUnits         = 22                 // 破折号（—/―）、W/@、几何杂项符号（U+2500..U+27BF）及带音标大写/Titlecase 字母约 1.10 em。
+	cyrillicUnits           = 21                 // 其余西里尔字母（覆盖雅黑宽小写 љ/њ/ю/щ 与宋体全角西里尔）约 1.05 em。
+	fullWidthUnits          = 20                 // 全角汉字（含扩展区）、假名、谚文、注音、箭头、货币符号、M/%/&/©/®/œ 及宽空格（1.00 em）。
+	lowerMUnits             = 19                 // 小写 m 约 0.95 em。
+	wideUpperLatinUnits     = 17                 // 宽 ASCII 大写（A/D/G/H/N/O/Q/U）及小写 w 约 0.85 em。
+	nonASCIILowerUnits      = 16                 // 其余非 ASCII 窄字符及携带组合标记的空白基字符约 0.80 em。
+	upperOperatorUnits      = 15                 // 常规 ASCII 大写及宽运算符（+ = < > ^ ~）约 0.75 em。
+	wideHalfUnits           = 13                 // 数字 0..9、宽 ASCII 小写（b/d/g/h/k/n/o/p/q/u）及中宽标点（_ - " \ $ ? # *）约 0.65 em。
+	regularLowerUnits       = 12                 // 常规 ASCII 小写（a/c/e/s/v/x/y/z）约 0.60 em。
+	halfWidthUnits          = 10                 // 窄 ASCII（i/l/j/f/r/t）、空格及窄标点（不低于宋体/楷体半角 0.50 em）。
+	hyphenUnits             = wideHalfUnits      // 软连字符断行处插入可见 "-" 所需的宽度预留。
+	indentUnits             = 2 * fullWidthUnits // 新自然段首行缩进宽度（约 2.00 em）。
+	indentLookaheadClusters = 64                 // 判定段落中英文缩进类型时向前扫描的可见字素上限。
+	cjkIndent               = "\u3000\u3000"     // 中文等全角段落使用两个全角空格缩进。
+	latinIndent             = "    "             // 英文等半角段落使用四个半角空格缩进。
 )
+
+// isFullWidthAmbiguous 标记在宋体/楷体/微软雅黑等中文字体中实际呈全角或近全角宽度的歧义符号。
+func isFullWidthAmbiguous(r rune) bool {
+	switch r {
+	case '\u2014', '\u2015', '\u2030', '\u2103', '\u2109': // — ― ‰ ℃ ℉
+		return true
+	}
+	return width.LookupRune(r).Kind() == width.EastAsianAmbiguous
+}
 
 // isCJKOrFullWidth 判断码点是否属于中日韩文字（含扩展区、注音、谚文字母、带圈汉字）或全角标点符号区。
 func isCJKOrFullWidth(r rune) bool {

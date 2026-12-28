@@ -173,5 +173,7 @@
   "请选择一本书": "Ein Buch auswählen",
   "退出拾页": "Leafhush beenden",
   "阳光落在窗边，翻过一页，时间便慢了下来。": "Sonnenlicht am Fenster. Eine Seite weiter, und die Zeit wird langsamer.",
-  "项目尚未发布正式版本": "Noch keine stabile Version veröffentlicht"
+  "项目尚未发布正式版本": "Noch keine stabile Version veröffentlicht",
+  "按自然段分页": "Nach Absätzen umbrechen",
+  "每页不跨段混排，新段首行缩进。": "Absätze nicht auf derselben Seite mischen und neue Absätze einrücken."
 }

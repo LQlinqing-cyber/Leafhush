@@ -187,3 +187,32 @@ func TestMetadataCoverRemovalAndOriginalSafety(t *testing.T) {
 		t.Fatal("managed copy not removed", err)
 	}
 }
+
+// TestParagraphPagingSettingDefaultsAndPersistence 验证旧版索引缺失字段时默认开启，且修改可持久化。
+func TestParagraphPagingSettingDefaultsAndPersistence(t *testing.T) {
+	root := t.TempDir()
+	legacy := `{"schema":1,"settings":{"language":"zh-CN","theme":"light","charactersPerLine":20,"lines":1},"books":[]}`
+	if err := os.WriteFile(filepath.Join(root, "state.json"), []byte(legacy), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, settings := s.Snapshot()
+	if !settings.ParagraphPaging {
+		t.Fatal("legacy state should default ParagraphPaging to true")
+	}
+	settings.ParagraphPaging = false
+	if err := s.SaveSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, saved := reopened.Snapshot()
+	if saved.ParagraphPaging {
+		t.Fatal("ParagraphPaging=false was not persisted")
+	}
+}

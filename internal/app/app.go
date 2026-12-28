@@ -305,7 +305,7 @@ func (a *App) startReading(id string, offset int) {
 		return
 	}
 	a.stopAuto(false)
-	a.engine = reader.New(text, a.settings.CharactersPerLine, a.settings.Lines)
+	a.engine = reader.NewWithOptions(text, a.settings.CharactersPerLine, a.settings.Lines, reader.Options{ParagraphPaging: a.settings.ParagraphPaging})
 	a.active = id
 	a.settings.CurrentBookID = id
 	if offset < 0 {
@@ -383,7 +383,7 @@ func (a *App) reflow() {
 		return
 	}
 	offset := a.engine.Pages[a.pageIndex].Start
-	a.engine = reader.New(a.engine.Text, a.settings.CharactersPerLine, a.settings.Lines)
+	a.engine = reader.NewWithOptions(a.engine.Text, a.settings.CharactersPerLine, a.settings.Lines, reader.Options{ParagraphPaging: a.settings.ParagraphPaging})
 	a.pageIndex = a.engine.FindPage(offset)
 	a.resizeReader()
 	a.stopAuto(false)
@@ -552,7 +552,8 @@ func (a *App) openSearch(id string) {
 		a.fail(err)
 		return
 	}
-	a.searchEngine = reader.New(text, 80, 5)
+	// Search 只使用 Engine.Text，无需为定位弹窗执行完整分页排版。
+	a.searchEngine = &reader.Engine{Text: text}
 	a.openModal("locate")
 }
 

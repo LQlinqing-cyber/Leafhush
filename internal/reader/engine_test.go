@@ -340,3 +340,139 @@ func TestSubregionalFlagCJKExtAndSoftHyphen(t *testing.T) {
 		t.Fatalf("unbroken soft-hyphen should not insert visible '-': %+v", unbroken.Pages)
 	}
 }
+
+// TestParagraphPagingBoundariesAndIndent 验证按自然段分页不跨段混排、新段首行缩进、误判防护与偏移连续性。
+func TestParagraphPagingBoundariesAndIndent(t *testing.T) {
+	shortCJK := "第一段很短。"
+	longCJK := strings.Repeat("第二段内容比较长用来测试多行续页不缩进。", 4)
+	enPara := "The third paragraph is written in English and is long enough to span more than two lines when wrapped neatly on a compact desktop reader bar."
+	text := strings.Join([]string{shortCJK, longCJK, enPara}, "\n")
+
+	e := NewWithOptions(text, 20, 2, Options{ParagraphPaging: true})
+	if len(e.Pages) < 4 {
+		t.Fatalf("expected paragraph-bounded pages, got %d: %+v", len(e.Pages), e.Pages)
+	}
+
+	p0 := e.Pages[0]
+	if !p0.ParagraphStart || !strings.HasPrefix(p0.Text, "\u3000\u3000"+shortCJK) || strings.Contains(p0.Text, "\n") {
+		t.Fatalf("short paragraph page invalid: %+v", p0)
+	}
+	if p0.Characters != len([]rune(shortCJK)) {
+		t.Fatalf("indent must not count toward Characters: got %d want %d", p0.Characters, len([]rune(shortCJK)))
+	}
+	if p0.Delay(5) != New(shortCJK, 20, 2).Pages[0].Delay(5) {
+		t.Fatalf("indent must not affect Delay: got %v", p0.Delay(5))
+	}
+
+	p1 := e.Pages[1]
+	p2 := e.Pages[2]
+	if !p1.ParagraphStart || !strings.HasPrefix(p1.Text, "\u3000\u3000") {
+		t.Fatalf("long paragraph first page missing indent: %+v", p1)
+	}
+	if p2.ParagraphStart || strings.HasPrefix(p2.Text, "\u3000") || strings.HasPrefix(p2.Text, " ") {
+		t.Fatalf("continuation page should be flush-left: %+v", p2)
+	}
+
+	enStart := strings.Index(text, enPara)
+	enPage := e.Pages[e.FindPage(enStart)]
+	if !enPage.ParagraphStart || !strings.HasPrefix(enPage.Text, "    ") || strings.Contains(enPage.Text, "第二段") {
+		t.Fatalf("English paragraph start page invalid: %+v", enPage)
+	}
+
+	// 中文数字、英文缩写、长英文引语后接中文叙述、省略号或全角货币符号均应判为全角缩进；纯英文仍用半角缩进。
+	for _, s := range []string{
+		"2026年12月26日，晴。",
+		"1. 第一章：起航",
+		"“100块都不给我？”他喊道。",
+		"AI技术正在快速发展。",
+		"\"To be, or not to be, that is the question,\" 哈姆雷特念道。",
+		"……",
+		"“……”",
+		"￥100.00",
+	} {
+		if got := ParagraphIndent(s); got != "\u3000\u3000" {
+			t.Fatalf("ParagraphIndent(%q) = %q, want CJK indent", s, got)
+		}
+	}
+	for _, s := range []string{"“Hello,” she said — quietly.", "Chapter 1: The Beginning"} {
+		if got := ParagraphIndent(s); got != "    " {
+			t.Fatalf("ParagraphIndent(%q) = %q, want Latin indent", s, got)
+		}
+	}
+
+	// 预缩进文本（含引号、省略号、Tab、NBSP）不应叠加出双倍缩进，且保留起点字节 0。
+	for _, pre := range []string{
+		"\u3000\u3000第一段原本就有缩进。",
+		"\u3000\u3000“你好，”她说。",
+		"\u3000\u3000‘你好’",
+		"\u3000\u3000……无声无息。",
+		"\t“你好”",
+		"\u00a0\u00a0第一段",
+	} {
+		pe := NewWithOptions(pre, 20, 1, Options{ParagraphPaging: true})
+		if pe.Pages[0].Start != 0 || !strings.HasPrefix(pe.Pages[0].Text, "\u3000\u3000") || strings.HasPrefix(pe.Pages[0].Text, "\u3000\u3000\u3000") {
+			t.Fatalf("pre-indented paragraph %q double-indented: %+v", pre, pe.Pages[0])
+		}
+	}
+
+	// 段首前导空白或精确首行满宽后紧接 \u200b\u0301 / \u200b\u093e 时不应拆裂组合附加符号。
+	for _, s := range []string{
+		"   \u200b\u0301hello",
+		"   \u200b\u093ehello",
+		strings.Repeat("i", 16) + "\u200b\u0301hello",
+		strings.Repeat("i", 16) + "\u200b\u093ehello",
+	} {
+		zwComb := NewWithOptions(s, 10, 1, Options{ParagraphPaging: true})
+		for _, page := range zwComb.Pages {
+			if strings.Contains(page.Text, " \u0301") || strings.HasPrefix(page.Text, "\u0301") || strings.HasPrefix(page.Text, "\u093e") {
+				t.Fatalf("combining mark split in %q: %+v", s, page)
+			}
+		}
+	}
+
+	// 子区域旗帜在按段分页下同样不得截断标签序列。
+	const flagEngland = "🏴\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F"
+	flagPages := NewWithOptions("Welcome to England "+flagEngland, 10, 1, Options{ParagraphPaging: true}).Pages
+	foundFlag := false
+	for _, page := range flagPages {
+		if strings.Contains(page.Text, flagEngland) {
+			foundFlag = true
+		}
+	}
+	if !foundFlag {
+		t.Fatalf("subregional flag truncated under ParagraphPaging: %+v", flagPages)
+	}
+
+	emptyFmt := NewWithOptions("   \u200c   ", 10, 1, Options{ParagraphPaging: true})
+	if len(emptyFmt.Pages) != 1 || emptyFmt.Pages[0].Text != "" || emptyFmt.Pages[0].Characters != 0 {
+		t.Fatalf("expected empty fallback page for whitespace+zwnj, got %+v", emptyFmt.Pages)
+	}
+
+	// 按段分页下超长词尾随空白不得产生前导空格或字节空洞。
+	for _, s := range []string{strings.Repeat("a", 36) + " word", strings.Repeat("a", 36) + " 12345678901234567890"} {
+		oe := NewWithOptions(s, 10, 1, Options{ParagraphPaging: true})
+		for i := 1; i < len(oe.Pages); i++ {
+			if strings.HasPrefix(oe.Pages[i].Text, " ") || strings.HasPrefix(oe.Pages[i].Text, "\u3000") {
+				t.Fatalf("continuation page has leading space: %+v", oe.Pages[i])
+			}
+		}
+		for offset := 0; offset < len(s); offset++ {
+			page := oe.Pages[oe.FindPage(offset)]
+			if offset < page.Start || offset >= page.End {
+				t.Fatalf("paragraph oversized byte gap at %d in %q: %+v", offset, s, oe.Pages)
+			}
+		}
+	}
+
+	compact := NewWithOptions(text, 20, 2, Options{ParagraphPaging: false})
+	for _, offset := range []int{0, len(shortCJK) + 1, enStart, enStart + 25} {
+		pp := e.Pages[e.FindPage(offset)]
+		cp := compact.Pages[compact.FindPage(offset)]
+		if offset < pp.Start || offset >= pp.End {
+			t.Fatalf("paragraph mode lost offset %d: %+v", offset, pp)
+		}
+		if offset < cp.Start || offset >= cp.End {
+			t.Fatalf("compact mode lost offset %d: %+v", offset, cp)
+		}
+	}
+}

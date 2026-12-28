@@ -13,13 +13,21 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/rivo/uniseg"
 )
 
 // Page 表示阅读条的一段内容；Start 包含起点，End 不包含终点，均为 UTF-8 字节偏移。
 type Page struct {
-	Start, End int
-	Text       string
-	Characters int // 非空白扩展字素数量，用于自动阅读停留时间。
+	Start, End     int
+	Text           string
+	Characters     int  // 非空白扩展字素数量，用于自动阅读停留时间。
+	ParagraphStart bool // 标记该页是否为自然段开头。
+}
+
+// Options 控制分页行为；零值保持紧凑多段拼页且不缩进。
+type Options struct {
+	ParagraphPaging bool
 }
 
 // Hit 保存正文匹配的原始字节位置、上下文摘要及按字节计算的百分比。
@@ -35,34 +43,95 @@ type Engine struct {
 	Pages []Page
 }
 
-// New 按每行视觉宽度和显示行数排版正文；优先按 Unicode UAX #14 断行边界（英文整词）换行，
-// 超长不可断段再按扩展字素边界切分，避免拆开 emoji 或组合字符。
-// 页面边界使用 UTF-8 字节偏移，与托管正文和持久化的阅读位置保持一致。
+// New 按每行视觉宽度和显示行数排版正文（紧凑拼页，不按自然段强制断页或缩进）。
 func New(text string, width, lines int) *Engine {
+	return NewWithOptions(text, width, lines, Options{})
+}
+
+// NewWithOptions 按每行视觉宽度、显示行数及分页选项排版正文；优先按 Unicode UAX #14 断行边界
+// （英文整词）换行，超长不可断段再按扩展字素边界切分，避免拆开 emoji 或组合字符。
+// 开启 ParagraphPaging 时每页只属于同一自然段，并为新段首行添加轻量缩进（不计入字节偏移和字数）。
+func NewWithOptions(text string, width, lines int, opts Options) *Engine {
 	e := &Engine{Text: text}
 	width = max(10, min(80, width))
 	lines = max(1, min(5, lines))
 	maxUnits := width * fullWidthUnits
 
-	var rows []Page
-	for _, span := range splitParagraphs(text) {
-		rows = append(rows, wrapParagraph(text[span.start:span.end], span.start, maxUnits)...)
+	appendGroup := func(rows []Page) {
+		for i := 0; i < len(rows); i += lines {
+			group := rows[i:min(i+lines, len(rows))]
+			parts := make([]string, len(group))
+			n := 0
+			for j, row := range group {
+				parts[j] = row.Text
+				n += row.Characters
+			}
+			e.Pages = append(e.Pages, Page{
+				Start:          group[0].Start,
+				End:            group[len(group)-1].End,
+				Text:           strings.Join(parts, "\n"),
+				Characters:     n,
+				ParagraphStart: group[0].ParagraphStart,
+			})
+		}
 	}
 
-	for i := 0; i < len(rows); i += lines {
-		group := rows[i:min(i+lines, len(rows))]
-		parts := make([]string, len(group))
-		n := 0
-		for j, row := range group {
-			parts[j] = row.Text
-			n += row.Characters
+	var compactRows []Page
+	for _, span := range splitParagraphs(text) {
+		para := text[span.start:span.end]
+		indent := ""
+		if opts.ParagraphPaging {
+			indent = ParagraphIndent(para)
 		}
-		e.Pages = append(e.Pages, Page{group[0].Start, group[len(group)-1].End, strings.Join(parts, "\n"), n})
+		paraRows := wrapParagraph(para, span.start, maxUnits, indent)
+		if len(paraRows) > 0 {
+			paraRows[0].ParagraphStart = true
+		}
+		if opts.ParagraphPaging {
+			appendGroup(paraRows)
+		} else {
+			compactRows = append(compactRows, paraRows...)
+		}
 	}
+	if !opts.ParagraphPaging {
+		appendGroup(compactRows)
+	}
+
 	if len(e.Pages) == 0 {
-		e.Pages = []Page{{0, 0, "", 0}}
+		e.Pages = []Page{{0, 0, "", 0, false}}
 	}
 	return e
+}
+
+// ParagraphIndent 根据自然段前若干个可见字素返回首行缩进前缀。
+// 若出现中日韩/全角字符，或段落无字母但含全角歧义标点（如“……”），使用两个全角空格；否则使用四个半角空格。
+func ParagraphIndent(text string) string {
+	rest, state := text, -1
+	hasLetter, hasAmbiguousWide := false, false
+	seen := 0
+	for len(rest) > 0 && seen < indentLookaheadClusters {
+		cluster, next, boundaries, newState := uniseg.StepString(rest, state)
+		rest, state = next, newState
+		w := boundaries >> uniseg.ShiftWidth
+		if w <= 0 || isSpaceOrFormatCluster(cluster) {
+			continue
+		}
+		seen++
+		r, _ := utf8.DecodeRuneInString(cluster)
+		if isCJKOrFullWidth(r) {
+			return cjkIndent
+		}
+		if unicode.IsLetter(r) {
+			hasLetter = true
+		}
+		if isFullWidthAmbiguous(r) {
+			hasAmbiguousWide = true
+		}
+	}
+	if !hasLetter && hasAmbiguousWide {
+		return cjkIndent
+	}
+	return latinIndent
 }
 
 type byteSpan struct {
